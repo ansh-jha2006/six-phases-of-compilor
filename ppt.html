@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Six Phases of a Compiler — FJ3 Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400;1,700&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #faf8f3;
+    --warm-white: #fff9f2;
+    --ink: #1a1410;
+    --ink-light: #3d3530;
+    --accent-rust: #c45c3a;
+    --accent-sage: #5e7a64;
+    --accent-gold: #b8962e;
+    --accent-slate: #4a6070;
+    --accent-blush: #d4907a;
+    --border: #e0d8cc;
+    --border-strong: #b5a99a;
+    --phase1: #d4e4d0;
+    --phase2: #d0dce8;
+    --phase3: #e8ddd0;
+    --phase4: #e0d4e8;
+    --phase5: #d0e8e4;
+    --phase6: #e8e0d0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* SLIDE CONTAINER */
+  .slides-wrapper {
+    width: 100%;
+    height: 100%;
+    position: relative;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s cubic-bezier(0.4,0,0.2,1), transform 0.6s cubic-bezier(0.4,0,0.2,1);
+    transform: translateY(20px);
+    background: var(--cream);
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* Internet Explorer 10+ */
+  }
+
+  .slide::-webkit-scrollbar {
+    display: none; /* WebKit */
+  }
+
+  .slide.active {
+    opacity: 1;
+    pointer-events: all;
+    transform: translateY(0);
+  }
+
+  .slide.exit {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+
+  /* NAVIGATION */
+  .nav {
+    position: fixed;
+    bottom: 32px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    z-index: 1000;
+    background: rgba(250,248,243,0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-strong);
+    border-radius: 100px;
+    padding: 10px 20px;
+    box-shadow: 0 4px 24px rgba(26,20,16,0.08);
+  }
+
+  .nav-btn {
+    background: none;
+    border: 1.5px solid var(--border-strong);
+    color: var(--ink);
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .nav-btn:hover {
+    background: var(--ink);
+    color: var(--cream);
+    border-color: var(--ink);
+  }
+
+  .nav-dots {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .nav-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--border-strong);
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .nav-dot.active {
+    background: var(--accent-rust);
+    width: 20px;
+    border-radius: 4px;
+  }
+
+  .slide-counter {
+    font-size: 12px;
+    color: var(--ink-light);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.04em;
+    min-width: 36px;
+    text-align: center;
+  }
+
+  /* SLIDE LAYOUTS */
+
+  /* ===== SLIDE 1: COVER ===== */
+  .s1 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 100%;
+  }
+
+  .s1-left {
+    background: var(--ink);
+    padding: 60px 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .s1-left::before {
+    content: '';
+    position: absolute;
+    top: -80px; right: -80px;
+    width: 300px; height: 300px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.06);
+  }
+
+  .s1-left::after {
+    content: '';
+    position: absolute;
+    bottom: -100px; left: -60px;
+    width: 260px; height: 260px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .s1-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: var(--accent-blush);
+    text-transform: uppercase;
+  }
+
+  .s1-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(38px, 5vw, 64px);
+    font-weight: 900;
+    color: var(--cream);
+    line-height: 1.05;
+  }
+
+  .s1-title em {
+    font-style: italic;
+    color: var(--accent-blush);
+  }
+
+  .s1-subtitle {
+    font-size: 14px;
+    color: rgba(250,248,243,0.55);
+    line-height: 1.6;
+    letter-spacing: 0.01em;
+  }
+
+  .s1-right {
+    background: var(--warm-white);
+    padding: 60px 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .s1-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--border-strong);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .s1-pipeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .pipeline-step {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    transition: all 0.3s;
+    cursor: default;
+  }
+
+  .pipeline-step:last-child { border-bottom: none; }
+
+  .pipeline-step:hover .step-num { background: var(--ink); color: var(--cream); }
+
+  .step-num {
+    width: 30px; height: 30px;
+    border-radius: 50%;
+    border: 1.5px solid var(--border-strong);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-light);
+    flex-shrink: 0;
+    transition: all 0.3s;
+  }
+
+  .step-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .step-arrow {
+    margin-left: auto;
+    color: var(--border-strong);
+    font-size: 12px;
+  }
+
+  .s1-team {
+    border-top: 1px solid var(--border);
+    padding-top: 24px;
+  }
+
+  .team-member {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 5px 0;
+    border-bottom: 1px dashed var(--border);
+  }
+
+  .team-member:last-child { border-bottom: none; }
+
+  .member-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  .member-id {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--border-strong);
+    letter-spacing: 0.06em;
+  }
+
+  .s1-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .meta-item {
+    display: flex;
+    gap: 8px;
+    font-size: 12px;
+    color: rgba(250,248,243,0.4);
+  }
+
+  .meta-key { color: rgba(250,248,243,0.25); }
+
+  /* ===== SLIDE 2: QUESTION / SOURCE ===== */
+  .s2 {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100%;
+    padding: 52px 64px;
+    gap: 40px;
+  }
+
+  .slide-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 16px;
+  }
+
+  .slide-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--border-strong);
+    text-transform: uppercase;
+  }
+
+  .slide-title-h {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(28px, 3.5vw, 44px);
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.1;
+  }
+
+  .slide-num-big {
+    font-family: 'Playfair Display', serif;
+    font-size: 80px;
+    font-weight: 900;
+    color: var(--border);
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .s2-body {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 40px;
+    align-items: start;
+  }
+
+  .code-block {
+    background: var(--ink);
+    border-radius: 12px;
+    padding: 28px 28px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .code-block::before {
+    content: 'C SOURCE CODE';
+    position: absolute;
+    top: 12px; right: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    color: rgba(255,255,255,0.2);
+  }
+
+  .code-dots {
+    display: flex; gap: 6px; margin-bottom: 16px;
+  }
+
+  .code-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .cd-red { background: #ff5f57; }
+  .cd-yellow { background: #ffbd2e; }
+  .cd-green { background: #28c840; }
+
+  pre {
+    font-family: 'DM Mono', monospace;
+    font-size: 12.5px;
+    color: #e8e0d0;
+    line-height: 1.75;
+    white-space: pre;
+  }
+
+  .kw { color: #7ec8e3; }
+  .fn { color: #b8e0a0; }
+  .op { color: #f0c080; }
+  .str { color: #f0a080; }
+  .num { color: #c8a0e8; }
+  .cmt { color: rgba(255,255,255,0.3); font-style: italic; }
+
+  .s2-info-col {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .info-card {
+    background: var(--warm-white);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 22px 24px;
+    border-left: 3px solid var(--accent-rust);
+  }
+
+  .info-card-title {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: var(--accent-rust);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  .info-card p {
+    font-size: 13.5px;
+    color: var(--ink-light);
+    line-height: 1.65;
+  }
+
+  .output-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 3px;
+    margin-top: 12px;
+  }
+
+  .cell {
+    aspect-ratio: 1;
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    font-weight: 500;
+  }
+
+  .cell-w { background: #f0e8d8; color: var(--ink); }
+  .cell-b { background: var(--ink); color: var(--cream); }
+
+  .mark-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+  }
+
+  .mark-table tr { border-bottom: 1px solid var(--border); }
+  .mark-table tr:last-child { border-bottom: none; }
+
+  .mark-table td {
+    padding: 8px 4px;
+    font-size: 13px;
+  }
+
+  .mark-table td:last-child {
+    text-align: right;
+    font-family: 'DM Mono', monospace;
+    font-weight: 600;
+    color: var(--accent-rust);
+  }
+
+  /* ===== SLIDE 3-8: PHASE SLIDES ===== */
+  .phase-slide {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .phase-header {
+    padding: 36px 56px 28px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: end;
+    border-bottom: 1.5px solid var(--border);
+    position: relative;
+  }
+
+  .phase-header::after {
+    content: '';
+    position: absolute;
+    bottom: -2px; left: 56px;
+    height: 3px;
+    width: 80px;
+  }
+
+  .ph-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .ph-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(26px, 3.5vw, 42px);
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--ink);
+  }
+
+  .ph-title em { font-style: italic; }
+
+  .ph-desc {
+    font-size: 14px;
+    color: var(--ink-light);
+    max-width: 520px;
+    line-height: 1.6;
+    margin-top: 8px;
+  }
+
+  .phase-big-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 120px;
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: -0.06em;
+    opacity: 0.06;
+    color: var(--ink);
+    margin-bottom: -16px;
+  }
+
+  .phase-body {
+    padding: 32px 56px 80px;
+    display: grid;
+    gap: 24px;
+    overflow: visible;
+    min-height: 0;
+  }
+
+  /* Tables */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .data-table th {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--border-strong);
+    text-transform: uppercase;
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1.5px solid var(--border-strong);
+  }
+
+  .data-table td {
+    padding: 10px 12px;
+    font-size: 13px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  .data-table tr:last-child td { border-bottom: none; }
+
+  .data-table tr:hover td { background: rgba(0,0,0,0.02); }
+
+  .tag-pill {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 100px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+  }
+
+  .pill-kw { background: #e0eefc; color: #2c5f8a; }
+  .pill-id { background: #e8f5e0; color: #3a6b30; }
+  .pill-op { background: #fef4e0; color: #8a6020; }
+  .pill-const { background: #f0e8fc; color: #5a3a8a; }
+  .pill-str { background: #fce8e8; color: #8a3030; }
+  .pill-punc { background: #e8f0f5; color: #3a5a6a; }
+
+  /* Grid cards */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+
+  .card-item {
+    background: var(--warm-white);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+
+  .card-item-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--border-strong);
+    margin-bottom: 8px;
+  }
+
+  .card-item-value {
+    font-size: 13.5px;
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  /* Two-col layout */
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  .three-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 20px;
+  }
+
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--border-strong);
+    margin-bottom: 10px;
+  }
+
+  .check-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .check-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 10px 14px;
+    background: var(--warm-white);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--ink-light);
+  }
+
+  .check-icon {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .icon-green { background: #d0e8d0; color: #2a5a2a; }
+  .icon-red { background: #f0d8d8; color: #8a2a2a; }
+  .icon-blue { background: #d0dce8; color: #2a4a6a; }
+
+  /* Code comparison */
+  .code-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .code-box {
+    background: var(--ink);
+    border-radius: 10px;
+    padding: 20px;
+  }
+
+  .code-box-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.3);
+    margin-bottom: 12px;
+  }
+
+  .code-box pre {
+    font-size: 11.5px;
+    line-height: 1.7;
+  }
+
+  /* Assembly code */
+  .asm-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .asm-block {
+    background: var(--ink);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+
+  .asm-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.14em;
+    color: rgba(255,255,255,0.3);
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+
+  .asm-block pre {
+    font-size: 10.5px;
+    line-height: 1.8;
+  }
+
+  /* Parse tree visual */
+  .tree-container {
+    background: var(--warm-white);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* TAC table */
+  .tac-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'DM Mono', monospace;
+    font-size: 11.5px;
+  }
+
+  .tac-table th {
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: var(--border-strong);
+    text-transform: uppercase;
+    padding: 6px 12px;
+    border-bottom: 1.5px solid var(--border-strong);
+    text-align: left;
+  }
+
+  .tac-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--ink);
+  }
+
+  .tac-table tr:hover td { background: rgba(0,0,0,0.02); }
+
+  /* Phase color accents */
+  .accent-p1 { color: #3a6a38; border-left-color: #5e7a64 !important; }
+  .accent-p2 { color: #2a4a6a; border-left-color: #4a6070 !important; }
+  .accent-p3 { color: #6a4a28; border-left-color: #b8962e !important; }
+  .accent-p4 { color: #5a3a6a; border-left-color: #8a6a9a !important; }
+  .accent-p5 { color: #2a6a5a; border-left-color: #4a8a7a !important; }
+  .accent-p6 { color: #6a3a2a; border-left-color: #c45c3a !important; }
+
+  .bg-p1 { background: var(--phase1); }
+  .bg-p2 { background: var(--phase2); }
+  .bg-p3 { background: var(--phase3); }
+  .bg-p4 { background: var(--phase4); }
+  .bg-p5 { background: var(--phase5); }
+  .bg-p6 { background: var(--phase6); }
+
+  .line-p1 { background: #5e7a64; }
+  .line-p2 { background: #4a6070; }
+  .line-p3 { background: #b8962e; }
+  .line-p4 { background: #8a6a9a; }
+  .line-p5 { background: #4a8a7a; }
+  .line-p6 { background: #c45c3a; }
+
+  /* SVG tree */
+  .svg-tree { width: 100%; height: 200px; }
+
+  /* CONCLUSION SLIDE */
+  .s8 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: 100%;
+  }
+
+  .s8-left {
+    background: var(--ink);
+    padding: 60px 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .s8-right {
+    background: var(--warm-white);
+    padding: 60px 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .summary-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+  }
+
+  .summary-row:last-child { border-bottom: none; }
+
+  .summary-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+
+  .summary-phase { font-size: 13px; color: rgba(250,248,243,0.8); }
+  .summary-output { font-size: 11px; color: rgba(250,248,243,0.35); font-style: italic; }
+
+  /* Responsive adjustments */
+  @media (max-height: 700px) {
+    .s1-left, .s1-right, .s8-left, .s8-right { padding: 40px 44px; }
+    .s1-title { font-size: 42px; }
+    .phase-header { padding: 24px 48px 20px; }
+    .phase-body { padding: 24px 48px 72px; }
+    .data-table td, .data-table th { padding: 7px 10px; }
+    .check-item { padding: 8px 12px; font-size: 12.5px; }
+  }
+
+  /* Subtle entrance animation for content */
+  .slide.active .phase-body > * {
+    animation: fadeUp 0.5s ease forwards;
+  }
+
+  .slide.active .phase-body > *:nth-child(1) { animation-delay: 0.1s; opacity: 0; }
+  .slide.active .phase-body > *:nth-child(2) { animation-delay: 0.18s; opacity: 0; }
+  .slide.active .phase-body > *:nth-child(3) { animation-delay: 0.26s; opacity: 0; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Progress bar */
+  .progress-bar {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: var(--accent-rust);
+    transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+    z-index: 999;
+  }
+
+  .accent-line {
+    height: 3px;
+    border-radius: 2px;
+    width: 60px;
+    margin-top: 8px;
+  }
+
+  .border-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    border-left: 3px solid var(--border-strong);
+  }
+
+  p.body-text {
+    font-size: 13.5px;
+    color: var(--ink-light);
+    line-height: 1.7;
+  }
+
+  /* keyboard hint */
+  .key-hint {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--border-strong);
+    letter-spacing: 0.08em;
+  }
+</style>
+</head>
+<body>
+
+<div class="progress-bar" id="progressBar"></div>
+
+<div class="slides-wrapper">
+
+  <!-- ===== SLIDE 1: COVER ===== -->
+  <div class="slide active" id="slide-0">
+    <div class="s1">
+      <div class="s1-left">
+        <div>
+          <div class="s1-tag">FJ3 Lab — Compiler Design</div>
+          <div style="margin-top:12px; font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.14em; color:rgba(250,248,243,0.25);">Question 5 — Checkerboard Pattern</div>
+        </div>
+        <div>
+          <div class="s1-title">Six <em>Phases</em><br>of a Compiler</div>
+          <div class="s1-subtitle" style="margin-top:20px;">A complete walkthrough of how a C program passes through all six stages of compilation — from raw source text to executable machine instructions.</div>
+        </div>
+        <div class="s1-meta">
+          <div class="meta-item"><span class="meta-key">Course</span><span>Compiler Design</span></div>
+          <div class="meta-item"><span class="meta-key">Date</span><span>28 April 2026</span></div>
+          <div class="meta-item"><span class="meta-key">Submission</span><span>28.4.26</span></div>
+        </div>
+      </div>
+      <div class="s1-right">
+        <div>
+          <div class="s1-label">Compiler Pipeline</div>
+          <div class="s1-pipeline">
+            <div class="pipeline-step"><div class="step-num">1</div><div class="step-name">Lexical Analysis</div><div class="step-arrow">→</div></div>
+            <div class="pipeline-step"><div class="step-num">2</div><div class="step-name">Syntax Analysis</div><div class="step-arrow">→</div></div>
+            <div class="pipeline-step"><div class="step-num">3</div><div class="step-name">Semantic Analysis</div><div class="step-arrow">→</div></div>
+            <div class="pipeline-step"><div class="step-num">4</div><div class="step-name">Intermediate Code Gen</div><div class="step-arrow">→</div></div>
+            <div class="pipeline-step"><div class="step-num">5</div><div class="step-name">Code Optimization</div><div class="step-arrow">→</div></div>
+            <div class="pipeline-step"><div class="step-num">6</div><div class="step-name">Target Code Generation</div><div class="step-arrow">—</div></div>
+          </div>
+        </div>
+        <div class="s1-team">
+          <div class="s1-label" style="margin-bottom:12px;">Team Members</div>
+          <div class="team-member"><span class="member-name">Ansh Jha</span><span class="member-id">RA2311026011018</span></div>
+          <div class="team-member"><span class="member-name">Ayush Dimri</span><span class="member-id">RA2311026011060</span></div>
+          <div class="team-member"><span class="member-name">Chetan Lohia</span><span class="member-id">RA2311026011020</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SLIDE 2: SOURCE PROGRAM ===== -->
+  <div class="slide" id="slide-1">
+    <div class="s2">
+      <div class="slide-header">
+        <div>
+          <div class="slide-label">Overview</div>
+          <div class="slide-title-h">The Source Program<br><em style="font-style:italic; font-family:'Playfair Display',serif; color:var(--accent-rust);">&amp; What It Produces</em></div>
+        </div>
+        <div class="slide-num-big">02</div>
+      </div>
+      <div class="s2-body">
+        <div>
+          <div class="section-label" style="margin-bottom:12px;">Question 5 — C Source Code</div>
+          <div class="code-block">
+            <div class="code-dots"><div class="code-dot cd-red"></div><div class="code-dot cd-yellow"></div><div class="code-dot cd-green"></div></div>
+<pre><span class="kw">#include</span> <span class="str">&lt;stdio.h&gt;</span>
+<span class="kw">int</span> <span class="fn">main</span>()
+{
+  <span class="kw">for</span>(i=<span class="num">1</span>; i&lt;=<span class="num">8</span>; i++){
+    <span class="kw">for</span>(j=<span class="num">1</span>; j&lt;=<span class="num">8</span>; j++){
+      <span class="kw">if</span>((i+j)<span class="op">%</span><span class="num">2</span><span class="op">==</span><span class="num">0</span>)
+        <span class="fn">printf</span>(<span class="str">"W "</span>);
+      <span class="kw">else</span>
+        <span class="fn">printf</span>(<span class="str">"B "</span>);
+    }
+    <span class="fn">printf</span>(<span class="str">"\n"</span>);
+  }
+  <span class="kw">return</span> <span class="num">0</span>;
+}</pre>
+          </div>
+          <div style="margin-top:16px;">
+            <div class="section-label" style="margin-bottom:8px;">Expected Output — 8x8 Checkerboard</div>
+            <div class="output-grid" id="checkerboard"></div>
+          </div>
+        </div>
+        <div class="s2-info-col">
+          <div class="info-card" style="border-left:3px solid var(--accent-sage);">
+            <div class="info-card-title" style="color:var(--accent-sage);">Program Logic</div>
+            <p>Two nested loops iterate i and j from 1 to 8. When the sum (i+j) is even, the cell prints "W" (White); when odd, it prints "B" (Black). A newline after each row creates an 8x8 checkerboard pattern — identical to a chess board.</p>
+          </div>
+          <div class="info-card" style="border-left:3px solid var(--accent-slate);">
+            <div class="info-card-title" style="color:var(--accent-slate);">Compilation Journey</div>
+            <p>This program undergoes six distinct phases before becoming machine-runnable. Each phase transforms the representation of the program — from characters to tokens, then to a parse tree, annotated AST, three-address code, optimized IR, and finally assembly instructions.</p>
+          </div>
+          <div class="info-card" style="border-left:3px solid var(--accent-gold);">
+            <div class="info-card-title" style="color:var(--accent-gold);">FJ3 Lab Submission</div>
+            <p>This presentation demonstrates the complete compilation process for the checkerboard pattern program, showing how source code transforms through six distinct phases to become executable machine instructions.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SLIDE 3: PHASE 1 — LEXICAL ANALYSIS ===== -->
+  <div class="slide" id="slide-2">
+    <div class="phase-slide">
+      <div class="phase-header" style="background: var(--phase1);">
+        <div>
+          <div class="ph-tag" style="color:var(--accent-sage);">Phase 01 — Lexical Analysis</div>
+          <div class="ph-title"><em>Scanning</em> the Source</div>
+          <div class="accent-line line-p1"></div>
+          <div class="ph-desc">The lexer reads the C source character by character and groups them into meaningful units called <strong>tokens</strong>. Each token has a lexeme (the actual text) and a token type (its category).</div>
+        </div>
+        <div class="phase-big-num">1</div>
+      </div>
+      <div class="phase-body" style="grid-template-columns:1fr;">
+        <div>
+          <div class="section-label">Token Stream — All Tokens Identified from the Source</div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Lexeme</th>
+                <th>Token Type</th>
+                <th>Description</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td><code>int</code>, <code>for</code>, <code>if</code>, <code>else</code>, <code>return</code></td><td><span class="tag-pill pill-kw">Keyword</span></td><td>Reserved words — predefined meaning in C</td></tr>
+              <tr><td><code>i</code>, <code>j</code>, <code>main</code>, <code>printf</code></td><td><span class="tag-pill pill-id">Identifier</span></td><td>User-defined or library names</td></tr>
+              <tr><td><code>=</code>, <code>&lt;=</code>, <code>++</code>, <code>%</code>, <code>==</code></td><td><span class="tag-pill pill-op">Operator</span></td><td>Arithmetic, relational, increment operators</td></tr>
+              <tr><td><code>1</code>, <code>8</code>, <code>2</code>, <code>0</code></td><td><span class="tag-pill pill-const">Constant</span></td><td>Integer literal values</td></tr>
+              <tr><td><code>"W "</code>, <code>"B "</code>, <code>"\n"</code></td><td><span class="tag-pill pill-str">String Lit.</span></td><td>String constants used in printf calls</td></tr>
+              <tr><td><code>(</code>, <code>)</code>, <code>{</code>, <code>}</code>, <code>;</code></td><td><span class="tag-pill pill-punc">Punctuator</span></td><td>Delimiters and grouping symbols</td></tr>
+              <tr><td><code>#include &lt;stdio.h&gt;</code></td><td><span class="tag-pill pill-kw">Preprocessor</span></td><td>Directive — handled before lexing proper begins</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="two-col">
+          <div class="border-card accent-p1">
+            <div class="section-label" style="margin-bottom:8px;">How the Lexer Works</div>
+            <p class="body-text">A finite automaton (DFA) scans each character. It accumulates characters until a token boundary is found (whitespace, operator, or delimiter). The token and its type are emitted, whitespace is discarded, and scanning continues.</p>
+          </div>
+          <div class="border-card accent-p1">
+            <div class="section-label" style="margin-bottom:8px;">Output of Phase 1</div>
+            <p class="body-text">A flat sequence of (lexeme, type) pairs — the token stream — is passed to the parser. This stream contains no whitespace or comments, only the meaningful atoms of the program.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SLIDE 4: PHASE 2 — SYNTAX ANALYSIS ===== -->
+  <div class="slide" id="slide-3">
+    <div class="phase-slide">
+      <div class="phase-header" style="background: var(--phase2);">
+        <div>
+          <div class="ph-tag" style="color:var(--accent-slate);">Phase 02 — Syntax Analysis</div>
+          <div class="ph-title">Building the <em>Parse Tree</em></div>
+          <div class="accent-line line-p2"></div>
+          <div class="ph-desc">The parser consumes the token stream and verifies it follows C's grammar rules. It constructs a <strong>parse tree</strong> (or abstract syntax tree) that captures the hierarchical structure of the program.</div>
+        </div>
+        <div class="phase-big-num">2</div>
+      </div>
+      <div class="phase-body">
+        <div class="two-col">
+          <div>
+            <div class="section-label" style="margin-bottom:10px;">Parse Tree — Nested Loop Structure</div>
+            <div class="tree-container">
+              <svg class="svg-tree" viewBox="0 0 460 220" xmlns="http://www.w3.org/2000/svg">
+                <!-- Lines -->
+                <line x1="230" y1="28" x2="100" y2="70" stroke="#b5a99a" stroke-width="1.2"/>
+                <line x1="230" y1="28" x2="230" y2="70" stroke="#b5a99a" stroke-width="1.2"/>
+                <line x1="230" y1="28" x2="360" y2="70" stroke="#b5a99a" stroke-width="1.2"/>
+                <line x1="230" y1="86" x2="155" y2="128" stroke="#b5a99a" stroke-width="1.2"/>
+                <line x1="230" y1="86" x2="230" y2="128" stroke="#b5a99a" stroke-width="1.2"/>
+                <line x1="230" y1="86" x2="310" y2="128" stroke="#b5a99a" stroke-width="1.2"/>
+                <line x1="155" y1="144" x2="100" y2="186" stroke="#b5a99a" stroke-width="1.2"/>
+                <line x1="155" y1="144" x2="155" y2="186" stroke="#b5a99a" stroke-width="1.2"/>
+                <line x1="155" y1="144" x2="210" y2="186" stroke="#b5a99a" stroke-width="1.2"/>
+                <!-- Nodes -->
+                <rect x="170" y="10" width="120" height="24" rx="12" fill="#1a1410"/>
+                <text x="230" y="26" text-anchor="middle" font-family="DM Mono,monospace" font-size="10" fill="#faf8f3">Program (main)</text>
+                <!-- Level 2 -->
+                <rect x="60" y="70" width="80" height="22" rx="11" fill="#4a6070"/>
+                <text x="100" y="85" text-anchor="middle" font-family="DM Mono,monospace" font-size="9" fill="#fff">for(i=1..8)</text>
+                <rect x="186" y="70" width="88" height="22" rx="11" fill="#4a6070"/>
+                <text x="230" y="85" text-anchor="middle" font-family="DM Mono,monospace" font-size="9" fill="#fff">for(j=1..8)</text>
+                <rect x="315" y="70" width="90" height="22" rx="11" fill="#5e7a64"/>
+                <text x="360" y="85" text-anchor="middle" font-family="DM Mono,monospace" font-size="9" fill="#fff">return 0</text>
+                <!-- Level 3 -->
+                <rect x="108" y="128" width="90" height="22" rx="11" fill="#b8962e"/>
+                <text x="155" y="143" text-anchor="middle" font-family="DM Mono,monospace" font-size="9" fill="#fff">if-else</text>
+                <rect x="194" y="128" width="72" height="22" rx="11" fill="#5e7a64"/>
+                <text x="230" y="143" text-anchor="middle" font-family="DM Mono,monospace" font-size="9" fill="#fff">printf(\n)</text>
+                <rect x="268" y="128" width="84" height="22" rx="11" fill="#c45c3a"/>
+                <text x="310" y="143" text-anchor="middle" font-family="DM Mono,monospace" font-size="9" fill="#fff">j++</text>
+                <!-- Level 4 -->
+                <rect x="50" y="186" width="96" height="22" rx="11" fill="#c45c3a"/>
+                <text x="100" y="201" text-anchor="middle" font-family="DM Mono,monospace" font-size="9" fill="#fff">printf("W ")</text>
+                <rect x="110" y="186" width="90" height="22" rx="11" fill="#c45c3a"/>
+                <text x="155" y="201" text-anchor="middle" font-family="DM Mono,monospace" font-size="9" fill="#fff">(i+j)%2==0</text>
+                <rect x="166" y="186" width="88" height="22" rx="11" fill="#c45c3a"/>
+                <text x="210" y="201" text-anchor="middle" font-family="DM Mono,monospace" font-size="9" fill="#fff">printf("B ")</text>
+              </svg>
+            </div>
+          </div>
+          <div>
+            <div class="section-label" style="margin-bottom:10px;">Grammar Rules Verified</div>
+            <div class="check-list">
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div>Nested <code>for</code> loops use correct C syntax — initialization; condition; increment — all present</div></div>
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><code>if-else</code> structure is well-formed with balanced braces and proper statement blocks</div></div>
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><code>printf()</code> function calls have matching parentheses and string literal arguments</div></div>
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div>All statements end with a semicolon; compound statements are enclosed in braces</div></div>
+              <div class="check-item"><div class="check-icon icon-blue">i</div><div>Parser uses a Context-Free Grammar (CFG); this program uses LALR(1) parsing — one-token lookahead is sufficient</div></div>
+            </div>
+            <div class="section-label" style="margin-top:18px; margin-bottom:8px;">Output of Phase 2</div>
+            <div class="border-card accent-p2">
+              <p class="body-text">A validated, hierarchical Abstract Syntax Tree (AST) representing the full structure of the program. Passed to the semantic analyzer for type-checking and meaning verification.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SLIDE 5: PHASE 3 — SEMANTIC ANALYSIS ===== -->
+  <div class="slide" id="slide-4">
+    <div class="phase-slide">
+      <div class="phase-header" style="background: var(--phase3);">
+        <div>
+          <div class="ph-tag" style="color:var(--accent-gold);">Phase 03 — Semantic Analysis</div>
+          <div class="ph-title">Verifying <em>Meaning</em> &amp; Types</div>
+          <div class="accent-line line-p3"></div>
+          <div class="ph-desc">The semantic analyzer decorates the parse tree with type information and checks that the program is <strong>meaningful</strong> — not just syntactically correct. It builds a symbol table and enforces type rules.</div>
+        </div>
+        <div class="phase-big-num">3</div>
+      </div>
+      <div class="phase-body">
+        <div class="two-col">
+          <div>
+            <div class="section-label" style="margin-bottom:10px;">Symbol Table</div>
+            <table class="data-table">
+              <thead>
+                <tr><th>Symbol</th><th>Type</th><th>Scope</th><th>Notes</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>i</code></td><td>int</td><td>main()</td><td>Implicit C89 style — no declaration needed in older standards</td></tr>
+                <tr><td><code>j</code></td><td>int</td><td>main()</td><td>Same as i — loop control variable</td></tr>
+                <tr><td><code>main</code></td><td>int ()</td><td>Global</td><td>Entry point function, returns int</td></tr>
+                <tr><td><code>printf</code></td><td>int (const char*, ...)</td><td>stdio.h</td><td>Valid standard library function</td></tr>
+              </tbody>
+            </table>
+            <div style="margin-top:16px;">
+              <div class="section-label" style="margin-bottom:8px;">Type Check: Key Expression</div>
+              <div class="border-card accent-p3">
+                <code style="font-family:'DM Mono',monospace; font-size:12px; color:var(--accent-rust);">(i + j) % 2 == 0</code>
+                <p class="body-text" style="margin-top:8px;">int + int → int; int % int → int; int == int → int (boolean result in C). All types compatible. No implicit coercions required. Expression is valid.</p>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="section-label" style="margin-bottom:10px;">Semantic Checks Performed</div>
+            <div class="check-list">
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><strong>Type compatibility:</strong> All operands in arithmetic and comparison expressions are of compatible integer types</div></div>
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><strong>Undeclared variables:</strong> <code>i</code> and <code>j</code> flagged as implicitly typed (C89) — no mismatch error raised</div></div>
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><strong>Function call validity:</strong> <code>printf</code> is a valid standard library call with correct argument types (string literals)</div></div>
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><strong>Return type:</strong> <code>main()</code> declared as <code>int</code>; <code>return 0</code> satisfies this contract correctly</div></div>
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><strong>No type mismatches:</strong> Zero type errors found. Annotated AST is semantically valid and ready for IR generation</div></div>
+            </div>
+            <div style="margin-top:16px;">
+              <div class="border-card accent-p3">
+                <div class="section-label" style="margin-bottom:6px;">Output of Phase 3</div>
+                <p class="body-text">An annotated AST enriched with type information and scope data. The symbol table is attached and passed forward to the intermediate code generator.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SLIDE 6: PHASE 4 — INTERMEDIATE CODE ===== -->
+  <div class="slide" id="slide-5">
+    <div class="phase-slide">
+      <div class="phase-header" style="background: var(--phase4);">
+        <div>
+          <div class="ph-tag" style="color:#7a5a9a;">Phase 04 — Intermediate Code Generation</div>
+          <div class="ph-title">Three-Address <em>Code</em> (TAC)</div>
+          <div class="accent-line line-p4"></div>
+          <div class="ph-desc">The annotated AST is flattened into <strong>Three-Address Code</strong> — a linear, machine-independent IR where each instruction has at most one operator and three operands. Loops are represented with conditional jumps.</div>
+        </div>
+        <div class="phase-big-num">4</div>
+      </div>
+      <div class="phase-body">
+        <div class="two-col">
+          <div>
+            <div class="section-label" style="margin-bottom:10px;">TAC Instruction Sequence</div>
+            <table class="tac-table">
+              <thead>
+                <tr><th>Label</th><th>Instruction</th><th>Explanation</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>i = 1</td><td>i = 1</td><td>Initialize outer loop</td></tr>
+                <tr><td>L1:</td><td>if i &gt; 8 goto END_j</td><td>Outer loop condition</td></tr>
+                <tr><td></td><td>j = 1</td><td>Initialize inner loop</td></tr>
+                <tr><td>L2:</td><td>if j &gt; 8 goto L2_END</td><td>Inner loop condition</td></tr>
+                <tr><td></td><td>t1 = i + j</td><td>Compute sum</td></tr>
+                <tr><td></td><td>t2 = t1 % 2</td><td>Modulo operation</td></tr>
+                <tr><td></td><td>if t2 != 0 goto L_else</td><td>Branch if odd</td></tr>
+                <tr><td></td><td>print "W "</td><td>Print White cell</td></tr>
+                <tr><td></td><td>goto L3</td><td>Skip else</td></tr>
+                <tr><td>L_else:</td><td>print "B "</td><td>Print Black cell</td></tr>
+                <tr><td>L3:</td><td>j = j + 1 ; goto L2</td><td>Increment j, loop</td></tr>
+                <tr><td>L2_END:</td><td>print "\n"</td><td>Newline after row</td></tr>
+                <tr><td></td><td>i = i + 1 ; goto L1</td><td>Increment i, loop</td></tr>
+                <tr><td>END:</td><td>return 0</td><td>Exit main</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div>
+            <div class="section-label" style="margin-bottom:10px;">Properties of TAC</div>
+            <div class="check-list">
+              <div class="check-item"><div class="check-icon icon-blue">i</div><div>Each instruction has <strong>at most 3 operands</strong> — result, left operand, right operand</div></div>
+              <div class="check-item"><div class="check-icon icon-blue">i</div><div>Temporary variables (<code>t1</code>, <code>t2</code>) hold intermediate results — like virtual registers</div></div>
+              <div class="check-item"><div class="check-icon icon-blue">i</div><div>Control flow is made explicit via labels and <code>goto</code> — loops become conditional jumps</div></div>
+              <div class="check-item"><div class="check-icon icon-blue">i</div><div>TAC is <strong>machine-independent</strong> — the same IR works for any target architecture</div></div>
+            </div>
+            <div style="margin-top:16px;">
+              <div class="border-card accent-p4">
+                <div class="section-label" style="margin-bottom:8px;">Why TAC?</div>
+                <p class="body-text">TAC acts as a bridge between the high-level source and low-level machine code. It simplifies optimization because the code structure is regular and explicit — each operation is isolated on its own line.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SLIDE 7: PHASE 5 — CODE OPTIMIZATION ===== -->
+  <div class="slide" id="slide-6">
+    <div class="phase-slide">
+      <div class="phase-header" style="background: var(--phase5);">
+        <div>
+          <div class="ph-tag" style="color:#2a6a5a;">Phase 05 — Code Optimization</div>
+          <div class="ph-title">Making the Code <em>Faster</em></div>
+          <div class="accent-line line-p5"></div>
+          <div class="ph-desc">The optimizer analyzes the TAC and applies transformations to reduce redundant operations, improve speed, and minimize resource usage — without changing the observable program behavior.</div>
+        </div>
+        <div class="phase-big-num">5</div>
+      </div>
+      <div class="phase-body">
+        <div class="section-label" style="margin-bottom:12px;">Key Optimizations Applied</div>
+        <div class="three-col">
+          <div class="card-item" style="border-left:3px solid #4a8a7a;">
+            <div class="card-item-label">Strength Reduction</div>
+            <div class="code-compare" style="grid-template-columns:1fr; gap:8px; margin-top:6px;">
+              <div style="background:var(--ink); border-radius:6px; padding:10px;">
+                <div style="font-family:'DM Mono',monospace; font-size:9px; color:rgba(255,255,255,0.3); margin-bottom:6px;">BEFORE</div>
+                <pre style="font-size:11px; color:#e8d8c0;">t1 = i + j
+t2 = t1 % 2</pre>
+              </div>
+              <div style="background:#3a5a50; border-radius:6px; padding:10px;">
+                <div style="font-family:'DM Mono',monospace; font-size:9px; color:rgba(255,255,255,0.5); margin-bottom:6px;">AFTER</div>
+                <pre style="font-size:11px; color:#c0e8d0;">t1 = (i+j) & 1
+<span style="color:rgba(255,255,255,0.4);">// % replaced by bitwise AND</span></pre>
+              </div>
+            </div>
+            <p style="font-size:12px; color:var(--ink-light); margin-top:10px; line-height:1.5;">Modulo by 2 is replaced with bitwise AND 1 — a single clock-cycle instruction vs integer division.</p>
+          </div>
+          <div class="card-item" style="border-left:3px solid #4a8a7a;">
+            <div class="card-item-label">Loop Invariant Removal</div>
+            <div class="border-card" style="margin-top:8px; border-color:var(--border);">
+              <p class="body-text">The check <code>(i+j)&amp;1</code> depends on both loop variables. The inner loop's parity alternates every iteration — the compiler can precompute the starting parity of each row and flip it per column, avoiding recomputation.</p>
+            </div>
+          </div>
+          <div class="card-item" style="border-left:3px solid #4a8a7a;">
+            <div class="card-item-label">Redundant Temp Elimination</div>
+            <div style="background:var(--ink); border-radius:6px; padding:10px; margin-top:8px;">
+              <div style="font-family:'DM Mono',monospace; font-size:9px; color:rgba(255,255,255,0.3); margin-bottom:6px;">OPTIMIZED</div>
+              <pre style="font-size:10.5px; color:#e8e0d0; line-height:1.7;">if (i+j)&1 == 0
+  print "W "
+else
+  print "B "
+<span style="color:rgba(255,255,255,0.3);">// t1, t2 eliminated</span></pre>
+            </div>
+          </div>
+        </div>
+        <div class="two-col">
+          <div class="border-card accent-p5" style="margin-top:4px;">
+            <div class="section-label" style="margin-bottom:8px;">Other Optimizations Considered</div>
+            <div class="check-list">
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><strong>Dead code elimination:</strong> No unreachable statements exist in this program</div></div>
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><strong>Constant folding:</strong> Loop bounds (1, 8) are constants — range is fixed at compile time</div></div>
+              <div class="check-item"><div class="check-icon icon-green">✓</div><div><strong>Common subexpression elimination:</strong> <code>i+j</code> computed once per iteration</div></div>
+            </div>
+          </div>
+          <div class="border-card accent-p5" style="margin-top:4px;">
+            <div class="section-label" style="margin-bottom:8px;">Output of Phase 5</div>
+            <p class="body-text">An optimized TAC (or IR) where redundant temporaries are removed, modulo is replaced by bitwise AND, and loop bodies are tightened. The optimized IR is semantically equivalent to the original but executes faster and uses fewer registers.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== SLIDE 8: PHASE 6 + CONCLUSION ===== -->
+  <div class="slide" id="slide-7">
+    <div class="s8">
+      <div class="s8-left">
+        <div>
+          <div style="font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.16em; color:rgba(250,248,243,0.35); text-transform:uppercase; margin-bottom:8px;">Phase 06 — Target Code Generation</div>
+          <div class="s1-title" style="font-size:clamp(26px,3vw,38px);">From IR to <em>Machine</em> Instructions</div>
+        </div>
+        <div>
+          <div style="font-family:'DM Mono',monospace; font-size:10px; letter-spacing:0.14em; color:rgba(250,248,243,0.3); text-transform:uppercase; margin-bottom:12px;">Assembly Output (x86-style)</div>
+          <div style="background:rgba(255,255,255,0.04); border-radius:10px; padding:18px 20px; border:1px solid rgba(255,255,255,0.07);">
+<pre style="font-family:'DM Mono',monospace; font-size:10.5px; color:rgba(250,248,243,0.85); line-height:1.85;"><span style="color:#7ec8e3;">OUTER:</span>  CMP R1, #1
+        #8 JG END
+        MOV R2, #1
+<span style="color:#7ec8e3;">INNER:</span>  CMP R2, #8
+        JG NEWLINE
+        ADD R3, R1, R2
+        AND R3, #1
+        JNZ PRINT_B
+        PRINT <span style="color:#f0c080;">"W "</span>
+        JMP NEXT
+<span style="color:#7ec8e3;">PRINT_B:</span> PRINT <span style="color:#f0c080;">"B "</span>
+<span style="color:#7ec8e3;">NEXT:</span>   INC R2
+        JMP INNER
+<span style="color:#7ec8e3;">NEWLINE:</span> PRINT <span style="color:#f0c080;">"\n"</span>
+        INC R1
+        JMP OUTER
+<span style="color:#7ec8e3;">END:</span>    RET</pre>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex; gap:20px; flex-wrap:wrap;">
+            <div><div style="font-family:'DM Mono',monospace; font-size:10px; color:rgba(250,248,243,0.3); margin-bottom:4px;">REGISTERS</div><div style="font-size:12px; color:rgba(250,248,243,0.7);">R1 = i &nbsp; R2 = j &nbsp; R3 = temp</div></div>
+            <div><div style="font-family:'DM Mono',monospace; font-size:10px; color:rgba(250,248,243,0.3); margin-bottom:4px;">INSTRUCTIONS</div><div style="font-size:12px; color:rgba(250,248,243,0.7);">CMP, JG, JNZ, JMP, INC, ADD, AND, PRINT, RET</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="s8-right">
+        <div>
+          <div class="s1-label">Compilation Summary</div>
+          <div style="margin-top:16px; display:flex; flex-direction:column; gap:0;">
+            <div class="summary-row" style="border-color:var(--border);">
+              <div class="summary-dot" style="background:#5e7a64;"></div>
+              <div><div class="summary-phase">Phase 1 — Lexical Analysis</div><div class="summary-output" style="color:var(--border-strong);">Output: Token stream (lexeme, type pairs)</div></div>
+            </div>
+            <div class="summary-row" style="border-color:var(--border);">
+              <div class="summary-dot" style="background:#4a6070;"></div>
+              <div><div class="summary-phase">Phase 2 — Syntax Analysis</div><div class="summary-output" style="color:var(--border-strong);">Output: Parse tree / Abstract Syntax Tree</div></div>
+            </div>
+            <div class="summary-row" style="border-color:var(--border);">
+              <div class="summary-dot" style="background:#b8962e;"></div>
+              <div><div class="summary-phase">Phase 3 — Semantic Analysis</div><div class="summary-output" style="color:var(--border-strong);">Output: Annotated AST + Symbol table</div></div>
+            </div>
+            <div class="summary-row" style="border-color:var(--border);">
+              <div class="summary-dot" style="background:#8a6a9a;"></div>
+              <div><div class="summary-phase">Phase 4 — Intermediate Code Gen</div><div class="summary-output" style="color:var(--border-strong);">Output: Three-Address Code (TAC)</div></div>
+            </div>
+            <div class="summary-row" style="border-color:var(--border);">
+              <div class="summary-dot" style="background:#4a8a7a;"></div>
+              <div><div class="summary-phase">Phase 5 — Code Optimization</div><div class="summary-output" style="color:var(--border-strong);">Output: Optimized TAC — faster, leaner IR</div></div>
+            </div>
+            <div class="summary-row" style="border-color:var(--border);">
+              <div class="summary-dot" style="background:#c45c3a;"></div>
+              <div><div class="summary-phase">Phase 6 — Target Code Generation</div><div class="summary-output" style="color:var(--border-strong);">Output: Assembly / machine code</div></div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="s1-label" style="margin-bottom:12px;">Team — FJ3 Lab Submission</div>
+          <div class="team-member"><span class="member-name">Jayaraj Yempuli</span><span class="member-id">RA2311026010075</span></div>
+          <div class="team-member"><span class="member-name">Chandra Pratap</span><span class="member-id">RA2311026010072</span></div>
+          <div class="team-member" style="border-bottom:none;"><span class="member-name">Gowthami MK</span><span class="member-id">RA2311026010074</span></div>
+          <div style="margin-top:16px; padding:14px 16px; background:var(--phase6); border-radius:8px; border-left:3px solid var(--accent-rust);">
+            <div style="font-family:'DM Mono',monospace; font-size:9px; letter-spacing:0.12em; color:var(--accent-rust); text-transform:uppercase; margin-bottom:6px;">Submission Deadline</div>
+            <div style="font-size:14px; font-weight:600; color:var(--ink);">28 April 2026</div>
+            <div style="font-size:12px; color:var(--ink-light); margin-top:3px;">Chart + Demo + E-Curricula (6+ questions)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Navigation -->
+<div class="nav">
+  <button class="nav-btn" id="prevBtn" onclick="changeSlide(-1)">&#8592;</button>
+  <div class="nav-dots" id="navDots"></div>
+  <div class="slide-counter" id="counter">1 / 8</div>
+  <button class="nav-btn" id="nextBtn" onclick="changeSlide(1)">&#8594;</button>
+  <span class="key-hint">← → keys</span>
+</div>
+
+<script>
+  const totalSlides = 8;
+  let current = 0;
+  let prev = -1;
+
+  // Build checkerboard
+  const cb = document.getElementById('checkerboard');
+  if (cb) {
+    for (let i = 1; i <= 8; i++) {
+      for (let j = 1; j <= 8; j++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell ' + ((i + j) % 2 === 0 ? 'cell-w' : 'cell-b');
+        cell.textContent = (i + j) % 2 === 0 ? 'W' : 'B';
+        cb.appendChild(cell);
+      }
+    }
+  }
+
+  // Build nav dots
+  const dotsContainer = document.getElementById('navDots');
+  for (let i = 0; i < totalSlides; i++) {
+    const dot = document.createElement('div');
+    dot.className = 'nav-dot' + (i === 0 ? ' active' : '');
+    dot.onclick = () => goTo(i);
+    dotsContainer.appendChild(dot);
+  }
+
+  function goTo(index) {
+    if (index < 0 || index >= totalSlides || index === current) return;
+    const slides = document.querySelectorAll('.slide');
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit');
+    setTimeout(() => slides[current - (current - index > 0 ? 0 : 0)].classList.remove('exit'), 600);
+
+    // Remove exit class from old
+    const oldSlide = slides[current];
+    setTimeout(() => oldSlide.classList.remove('exit'), 650);
+
+    current = index;
+    slides[current].classList.add('active');
+
+    // Update dots
+    document.querySelectorAll('.nav-dot').forEach((d, i) => {
+      d.classList.toggle('active', i === current);
+    });
+
+    // Update counter
+    document.getElementById('counter').textContent = `${current + 1} / ${totalSlides}`;
+
+    // Update progress
+    document.getElementById('progressBar').style.width = `${((current + 1) / totalSlides) * 100}%`;
+  }
+
+  function changeSlide(dir) {
+    goTo(current + dir);
+  }
+
+  // Keyboard navigation
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') changeSlide(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') changeSlide(-1);
+  });
+
+  // Init progress bar
+  document.getElementById('progressBar').style.width = `${(1 / totalSlides) * 100}%`;
+</script>
+</body>
+</html>
